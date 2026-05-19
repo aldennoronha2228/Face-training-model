@@ -14,8 +14,8 @@ export async function GET() {
   }
 
   let lastResponse: Response | null = null;
-  try {
-    for (const targetUrl of targetUrls) {
+  for (const targetUrl of targetUrls) {
+    try {
       const upstream = await fetch(targetUrl, {
         method: "GET",
         cache: "no-store",
@@ -26,21 +26,18 @@ export async function GET() {
       if (upstream.status !== 404) {
         return forwardJsonOrText(upstream);
       }
+    } catch {
+      // Continue trying fallback URLs when one candidate is unreachable.
+      continue;
     }
+  }
 
-    if (lastResponse) {
-      return forwardJsonOrText(lastResponse);
-    }
-
-  } catch {
-    return NextResponse.json(
-      { detail: `Cannot reach backend students endpoint. Tried: ${targetUrls.join(", ")}.` },
-      { status: 502 }
-    );
+  if (lastResponse) {
+    return forwardJsonOrText(lastResponse);
   }
 
   return NextResponse.json(
-    { detail: "Unable to query backend students endpoint." },
+    { detail: `Cannot reach backend students endpoint. Tried: ${targetUrls.join(", ")}.` },
     { status: 502 }
   );
 }
@@ -79,8 +76,8 @@ export async function DELETE(request: Request) {
 
   let lastResponse: Response | null = null;
 
-  try {
-    for (const targetUrl of targetUrls) {
+  for (const targetUrl of targetUrls) {
+    try {
       const candidates = buildDeleteCandidates(targetUrl);
 
       for (const candidateUrl of candidates) {
@@ -100,20 +97,18 @@ export async function DELETE(request: Request) {
           return forwardJsonOrText(upstream);
         }
       }
+    } catch {
+      // Continue trying fallback URLs when one candidate is unreachable.
+      continue;
     }
+  }
 
-    if (lastResponse) {
-      return forwardJsonOrText(lastResponse);
-    }
-  } catch {
-    return NextResponse.json(
-      { detail: `Cannot reach backend students delete endpoint. Tried: ${targetUrls.join(", ")}.` },
-      { status: 502 }
-    );
+  if (lastResponse) {
+    return forwardJsonOrText(lastResponse);
   }
 
   return NextResponse.json(
-    { detail: "Unable to query backend students delete endpoint." },
+    { detail: `Cannot reach backend students delete endpoint. Tried: ${targetUrls.join(", ")}.` },
     { status: 502 }
   );
 }
