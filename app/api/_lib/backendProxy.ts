@@ -61,6 +61,52 @@ function withLoopbackVariants(urlValue: string): string[] {
   }
 }
 
+function getConfiguredBackendBaseValues(): string[] {
+  return [process.env.BACKEND_API_BASE_URL, process.env.NEXT_PUBLIC_API_BASE_URL].filter(
+    (value): value is string => typeof value === "string" && value.trim().length > 0
+  );
+}
+
+function isLocalhostUrl(value: string): boolean {
+  return value.includes("localhost") || value.includes("127.0.0.1");
+}
+
+function isClearlyProductionMisconfigured(): boolean {
+  if (process.env.NODE_ENV !== "production") {
+    return false;
+  }
+
+  const configuredValues = getConfiguredBackendBaseValues();
+  if (configuredValues.length === 0) {
+    return true;
+  }
+
+  return configuredValues.every((value) => {
+    const normalized = toAbsoluteUrl(value);
+    if (!normalized) {
+      return true;
+    }
+
+    try {
+      const parsed = new URL(normalized);
+      return isLocalhostUrl(parsed.hostname) || parsed.protocol === "http:" && parsed.hostname === "https";
+    } catch {
+      return true;
+    }
+  });
+}
+
+export function getBackendConfigurationError(path: string): string | null {
+  if (!isClearlyProductionMisconfigured()) {
+    return null;
+  }
+
+  const configuredValues = getConfiguredBackendBaseValues();
+  const suffix = configuredValues.length > 0 ? `Current values: ${configuredValues.join(", ")}.` : "No backend base URL is configured.";
+
+  return `Backend API is misconfigured for production. Set BACKEND_API_BASE_URL to the public backend service URL for ${path}. ${suffix}`;
+}
+
 export function resolveBackendEndpoint(path: string, endpointEnvKeys: string[]): string | null {
   const candidates = resolveBackendEndpointCandidates(path, endpointEnvKeys);
   return candidates[0] ?? null;
@@ -68,6 +114,7 @@ export function resolveBackendEndpoint(path: string, endpointEnvKeys: string[]):
 
 export function resolveBackendEndpointCandidates(path: string, endpointEnvKeys: string[]): string[] {
   const candidates: string[] = [];
+  const isProduction = process.env.NODE_ENV === "production";
 
   for (const key of endpointEnvKeys) {
     const endpointValue = process.env[key];
@@ -77,6 +124,9 @@ export function resolveBackendEndpointCandidates(path: string, endpointEnvKeys: 
 
     const endpointUrls = withLoopbackVariants(endpointValue);
     for (const endpointUrl of endpointUrls) {
+      if (isProduction && (endpointUrl.includes("localhost") || endpointUrl.includes("127.0.0.1"))) {
+        continue;
+      }
       candidates.push(endpointUrl);
     }
   }
@@ -94,6 +144,10 @@ export function resolveBackendEndpointCandidates(path: string, endpointEnvKeys: 
 
     const baseVariants = withLoopbackVariants(baseValue);
     for (const base of baseVariants) {
+      if (isProduction && (base.includes("localhost") || base.includes("127.0.0.1"))) {
+        continue;
+      }
+
       const built = buildFromBase(base, path);
       if (built) {
         candidates.push(built);

@@ -108,6 +108,19 @@ npm run dev
 
 3. Ensure FastAPI backend is running on port `8000` with `/recognize` and `/enroll`.
 
+## Production Deployment
+
+This repository deploys the Next.js frontend and API proxy routes to Vercel.
+The Python FastAPI backend must be deployed as a separate service and then referenced from Vercel with `BACKEND_API_BASE_URL`.
+
+For production:
+
+- Set `BACKEND_API_BASE_URL` to your public backend URL in Vercel environment variables.
+- Leave `NEXT_PUBLIC_RECOGNIZE_URL`, `NEXT_PUBLIC_ENROLL_URL`, and `NEXT_PUBLIC_STUDENTS_URL` unset unless you intentionally want to bypass the proxy.
+- Do not use `localhost` values in Vercel production variables.
+
+The app then calls `/api/recognize`, `/api/enroll`, and `/api/students` on the frontend domain, and those routes forward requests to the backend service.
+
 ## Build & Lint
 
 ```bash

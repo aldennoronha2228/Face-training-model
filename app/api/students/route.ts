@@ -2,9 +2,18 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 import { NextResponse } from "next/server";
-import { forwardJsonOrText, resolveBackendEndpointCandidates } from "@/app/api/_lib/backendProxy";
+import {
+  forwardJsonOrText,
+  getBackendConfigurationError,
+  resolveBackendEndpointCandidates,
+} from "@/app/api/_lib/backendProxy";
 
 export async function GET() {
+  const configurationError = getBackendConfigurationError("/students");
+  if (configurationError) {
+    return NextResponse.json({ detail: configurationError }, { status: 500 });
+  }
+
   const targetUrls = resolveBackendEndpointCandidates("/students", ["STUDENTS_URL"]);
   if (targetUrls.length === 0) {
     return NextResponse.json(
@@ -62,6 +71,11 @@ function buildDeleteCandidates(targetUrl: string): string[] {
 }
 
 export async function DELETE(request: Request) {
+  const configurationError = getBackendConfigurationError("/students");
+  if (configurationError) {
+    return NextResponse.json({ detail: configurationError }, { status: 500 });
+  }
+
   const targetUrls = resolveBackendEndpointCandidates("/students", ["STUDENTS_URL"]);
   if (targetUrls.length === 0) {
     return NextResponse.json(
